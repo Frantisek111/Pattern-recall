@@ -50,3 +50,4 @@ All source files must be stored in the same folder. The game runs entirely in th
 
 History:
 1. The pattern show, but its not random.
+2. Released the 2.0 version, with big updates.
