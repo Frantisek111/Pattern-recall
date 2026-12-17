@@ -1,768 +1,275 @@
+'use strict';
 
-// HTML elements
-
-const board = document.querySelector('#board');
-const message = document.querySelector('#message');
-
-const start = document.querySelector('#start');
-const check = document.querySelector('#check');
-const reset = document.querySelector('#reset');
-
-const scoreDisplay = document.querySelector('#score');
-const streakDisplay = document.querySelector('#streak');
-const bestDisplay = document.querySelector('#best-score');
-const roundDisplay = document.querySelector('#round');
-
-const selectedCount = document.querySelector('#selected-count');
-const timerBar = document.querySelector('#timer-bar');
-const difficultyInfo = document.querySelector('#difficulty-info');
-
-const difficultyButtons = document.querySelectorAll('.difficulty');
-
-
-// Difficulty settings
-
-const difficulties = {
-
-    easy: {
-        size: 3,
-        count: 3,
-        time: 2000
-    },
-
-    medium: {
-        size: 4,
-        count: 4,
-        time: 1800
-    },
-
-    hard: {
-        size: 5,
-        count: 5,
-        time: 1500
-    }
-
+const byId = id => document.getElementById(id);
+const board = byId('board');
+const mode = byId('game-mode');
+const session = byId('session');
+const start = byId('start');
+const check = byId('check');
+const settings = {
+  easy: { size: 3, preview: 2000, flash: 650 },
+  medium: { size: 4, preview: 1800, flash: 550 },
+  hard: { size: 5, preview: 1500, flash: 450 }
 };
-
-
-// Game variables
-
-let difficulty = 'easy';
-
+const challengeLength = 5;
+const gap = 200;
+let level = 'easy';
+let phase, round, score, streak, perfectRounds, best;
 let pattern = [];
-let phase = 'ready';
+let picks = [];
+let frame;
+let sessionDate;
 
-let score = 0;
-let streak = 0;
-let round = 0;
+function isSequence() { return mode.value === 'sequence'; }
+function isChallenge() { return session.value !== 'open'; }
 
-let animationFrame = null;
-
-const guesses = new Set();
-const cells = new Map();
-
-
-// Get current difficulty settings
-
-function getSettings() {
-    return difficulties[difficulty];
+function localDate(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
-
-// Load best score from browser
-
-function loadBestScore() {
-
-    try {
-
-        const savedScore = localStorage.getItem(
-            `pattern-recall-best-${difficulty}`
-        );
-
-        return Number(savedScore) || 0;
-
-    } catch (error) {
-
-        return 0;
-
-    }
-
+// FNV-1a seeds a repeatable xorshift32 generator for each daily round.
+function dailyRandom(seed) {
+  let state = 2166136261;
+  for (const character of seed) state = Math.imul(state ^ character.charCodeAt(0), 16777619);
+  if (!state) state = 1;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
 }
 
-
-let bestScore = loadBestScore();
-
-
-// Save best score
-
-function saveBestScore() {
-
-    try {
-
-        localStorage.setItem(
-            `pattern-recall-best-${difficulty}`,
-            String(bestScore)
-        );
-
-    } catch (error) {
-
-        console.warn('Could not save best score.');
-
-    }
-
+function recordKey() {
+  if (session.value === 'daily') return ['pattern-recall-daily', sessionDate, mode.value, level].join('-');
+  const prefix = isChallenge() ? 'pattern-recall-five-best-' : 'pattern-recall-best-';
+  return prefix + (isSequence() ? 'sequence-' : '') + level;
 }
 
-
-// Update statistics
-
-function updateStatistics() {
-
-    scoreDisplay.textContent = score;
-    streakDisplay.textContent = streak;
-    bestDisplay.textContent = bestScore;
-    roundDisplay.textContent = round;
-
+function readBest() {
+  try { return Number(localStorage.getItem(recordKey())) || 0; }
+  catch { return 0; }
 }
 
-
-// Change game message
-
-function setMessage(text, type = '') {
-
-    message.textContent = text;
-    message.className = type;
-
+function updateStats() {
+  byId('score').textContent = score;
+  byId('streak').textContent = streak;
+  byId('best').textContent = best;
+  byId('round').textContent = isChallenge() ? round + ' / ' + challengeLength : round;
 }
 
+function cell(number) { return board.children[number - 1]; }
 
-// Update selected squares counter
-
-function updateSelectedCount() {
-
-    const settings = getSettings();
-
-    selectedCount.textContent =
-        `${guesses.size} / ${settings.count} selected`;
-
+function updateSelection() {
+  const count = settings[level].size;
+  byId('count').textContent = picks.length + ' / ' + count + ' selected';
+  check.disabled = phase !== 'guessing' || picks.length !== count;
+  byId('review').hidden = !isSequence() || !['guessing', 'finished', 'complete'].includes(phase);
+  byId('edits').hidden = phase !== 'guessing';
+  byId('undo').disabled = byId('clear').disabled = !picks.length;
+  byId('picks').textContent = picks.join(' → ') || '—';
+  for (const button of board.children) {
+    const chosen = picks.includes(Number(button.value));
+    button.classList.toggle('chosen', chosen);
+    button.setAttribute('aria-pressed', String(chosen));
+  }
 }
 
-
-// Create game board
-
-function createBoard() {
-
-    const settings = getSettings();
-
-    board.innerHTML = '';
-    cells.clear();
-
-    board.style.gridTemplateColumns =
-        `repeat(${settings.size}, 1fr)`;
-
-    const totalSquares = settings.size * settings.size;
-
-    for (let number = 1; number <= totalSquares; number++) {
-
-        const button = document.createElement('button');
-
-        button.type = 'button';
-        button.className = 'cell';
-        button.textContent = number;
-
-        button.dataset.number = number;
-
-        button.setAttribute(
-            'aria-label',
-            `Square ${number}`
-        );
-
-        button.setAttribute(
-            'aria-pressed',
-            'false'
-        );
-
-        button.disabled = true;
-
-        cells.set(number, button);
-
-        board.appendChild(button);
-
-    }
-
+function reset() {
+  cancelAnimationFrame(frame);
+  phase = 'ready';
+  round = score = streak = perfectRounds = 0;
+  const today = new Date();
+  sessionDate = localDate(today);
+  const daily = session.value === 'daily';
+  byId('best-label').textContent = daily ? 'Daily best' : 'Best score';
+  byId('daily-info').hidden = !daily;
+  byId('daily-info').textContent = today.toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' · Five repeatable rounds';
+  byId('scorecard').replaceChildren();
+  byId('scorecard').hidden = true;
+  best = readBest();
+  picks = [];
+  pattern = [];
+  const {size} = settings[level];
+  board.replaceChildren();
+  board.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
+  for (let number = 1; number <= size * size; number++) {
+    const button = document.createElement('button');
+    button.value = button.textContent = number;
+    button.className = 'cell';
+    button.setAttribute('aria-label', 'Square ' + number);
+    button.disabled = true;
+    board.append(button);
+  }
+  for (const button of document.querySelectorAll('.difficulty')) {
+    const active = button.dataset.level === level;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  byId('difficulty-info').textContent = size + ' × ' + size + ' grid · ' + size + ' squares';
+  byId('mode-description').textContent = isSequence() ? 'Recall the squares in the order they flash.' : 'Recall the highlighted squares in any order.';
+  byId('message').textContent = 'Press Show pattern to begin.';
+  byId('summary').hidden = byId('solution').hidden = true;
+  byId('timer-bar').style.width = '0%';
+  start.disabled = false;
+  start.textContent = 'Show pattern';
+  updateSelection();
+  updateStats();
 }
-
-
-// Clear previous square styles
-
-function clearBoard() {
-
-    for (const [number, button] of cells) {
-
-        button.className = 'cell';
-
-        button.textContent = number;
-
-        button.setAttribute(
-            'aria-label',
-            `Square ${number}`
-        );
-
-        button.setAttribute(
-            'aria-pressed',
-            'false'
-        );
-
-        button.disabled = true;
-
-    }
-
-}
-
-
-// Enable or disable board
-
-function setBoardEnabled(enabled) {
-
-    for (const button of cells.values()) {
-
-        button.disabled = !enabled;
-
-    }
-
-}
-
-
-// Generate a random pattern
-
-function makePattern() {
-
-    const settings = getSettings();
-
-    const availableNumbers = [...cells.keys()];
-
-    const newPattern = [];
-
-    while (newPattern.length < settings.count) {
-
-        const randomIndex = Math.floor(
-            Math.random() * availableNumbers.length
-        );
-
-        const selectedNumber =
-            availableNumbers.splice(randomIndex, 1)[0];
-
-        newPattern.push(selectedNumber);
-
-    }
-
-    return newPattern;
-
-}
-
-
-// Stop the current timer
-
-function stopTimer() {
-
-    if (animationFrame !== null) {
-
-        cancelAnimationFrame(animationFrame);
-
-        animationFrame = null;
-
-    }
-
-    timerBar.style.width = '0%';
-
-}
-
-
-// Start animated countdown
-
-function startTimer(duration) {
-
-    const startTime = performance.now();
-
-    timerBar.style.width = '100%';
-
-    function updateTimer(currentTime) {
-
-        if (phase !== 'showing') {
-            return;
-        }
-
-        const elapsed = currentTime - startTime;
-
-        const remaining = Math.max(
-            0,
-            duration - elapsed
-        );
-
-        const percentage =
-            (remaining / duration) * 100;
-
-        timerBar.style.width = `${percentage}%`;
-
-        if (remaining > 0) {
-
-            animationFrame =
-                requestAnimationFrame(updateTimer);
-
-        } else {
-
-            animationFrame = null;
-
-            hidePattern();
-
-        }
-
-    }
-
-    animationFrame =
-        requestAnimationFrame(updateTimer);
-
-}
-
-
-// Start a new round
 
 function startRound() {
-
-    if (phase === 'showing' || phase === 'guessing') {
-        return;
-    }
-
-    stopTimer();
-
-    const settings = getSettings();
-
-    guesses.clear();
-
-    clearBoard();
-
-    pattern = makePattern();
-
-    round++;
-
-    phase = 'showing';
-
-    start.disabled = true;
-    check.disabled = true;
-
-    setBoardEnabled(false);
-
-    updateStatistics();
-    updateSelectedCount();
-
-    setMessage('Remember the highlighted squares!');
-
+  if (phase === 'complete') reset();
+  if (phase !== 'ready' && phase !== 'finished') return;
+  phase = 'showing';
+  round++;
+  picks = [];
+  pattern = [];
+  const {size, preview, flash} = settings[level];
+  const available = Array.from(board.children, button => Number(button.value));
+  const random = session.value === 'daily' ? dailyRandom([sessionDate, mode.value, level, round].join('/')) : Math.random;
+  while (pattern.length < size) {
+    const index = Math.floor(random() * available.length);
+    pattern.push(available.splice(index, 1)[0]);
+  }
+  for (const button of board.children) {
+    button.className = 'cell';
+    button.textContent = button.value;
+    button.setAttribute('aria-label', 'Square ' + button.value);
+    button.disabled = true;
+  }
+  start.disabled = true;
+  byId('solution').hidden = true;
+  byId('message').textContent = isSequence() ? 'Watch the order of the flashes.' : 'Remember the highlighted squares.';
+  updateSelection();
+  updateStats();
+  const sequence = isSequence();
+  const duration = sequence ? size * (flash + gap) - gap : preview;
+  const began = performance.now();
+  function tick(now) {
+    const elapsed = now - began;
+    const remaining = Math.max(0, duration - elapsed);
+    const step = Math.floor(elapsed / (flash + gap));
     for (const number of pattern) {
-
-        const button = cells.get(number);
-
-        button.classList.add('lit');
-
-        button.setAttribute(
-            'aria-label',
-            `Square ${number}, highlighted`
-        );
-
+      const lit = remaining > 0 && (!sequence || (pattern[step] === number && elapsed % (flash + gap) < flash));
+      cell(number).classList.toggle('lit', lit);
     }
-
-    startTimer(settings.time);
-
-}
-
-
-// Hide the pattern
-
-function hidePattern() {
-
-    for (const [number, button] of cells) {
-
-        button.classList.remove('lit');
-
-        button.setAttribute(
-            'aria-label',
-            `Square ${number}`
-        );
-
+    byId('timer-bar').style.width = (100 * remaining / duration) + '%';
+    if (remaining > 0) {
+      frame = requestAnimationFrame(tick);
+      return;
     }
-
     phase = 'guessing';
-
-    setBoardEnabled(true);
-
-    const settings = getSettings();
-
-    setMessage(
-        `Select the ${settings.count} squares you remember.`
-    );
-
-    cells.get(1)?.focus();
-
+    for (const button of board.children) button.disabled = false;
+    byId('message').textContent = sequence ? 'Select the squares in order.' : 'Select the squares you remember.';
+    updateSelection();
+    cell(1).focus();
+  }
+  tick(began);
 }
 
-
-// Handle square selection
-
-function selectSquare(button) {
-
-    if (phase !== 'guessing') {
-        return;
-    }
-
-    const settings = getSettings();
-
-    const number = Number(button.dataset.number);
-
-    if (guesses.has(number)) {
-
-        guesses.delete(number);
-
-        button.classList.remove('chosen');
-
-        button.setAttribute(
-            'aria-pressed',
-            'false'
-        );
-
-    } else {
-
-        if (guesses.size >= settings.count) {
-
-            setMessage(
-                'Maximum selected. Deselect a square first.'
-            );
-
-            return;
-
-        }
-
-        guesses.add(number);
-
-        button.classList.add('chosen');
-
-        button.setAttribute(
-            'aria-pressed',
-            'true'
-        );
-
-    }
-
-    updateSelectedCount();
-
-    check.disabled =
-        guesses.size !== settings.count;
-
-    if (guesses.size === settings.count) {
-
-        setMessage('Ready to check your answer!');
-
-    } else {
-
-        setMessage(
-            `${guesses.size} of ${settings.count} selected.`
-        );
-
-    }
-
+function choose(number) {
+  if (phase !== 'guessing') return;
+  const index = picks.indexOf(number);
+  if (index >= 0 && !isSequence()) picks.splice(index, 1);
+  else if (index < 0 && picks.length < pattern.length) picks.push(number);
+  updateSelection();
 }
-
-
-// Check the player's answer
 
 function checkAnswer() {
-
-    const settings = getSettings();
-
-    if (phase !== 'guessing') {
-        return;
+  if (phase !== 'guessing' || picks.length !== pattern.length) return;
+  const sequence = isSequence();
+  const correct = picks.filter((number, i) => sequence ? number === pattern[i] : pattern.includes(number)).length;
+  const perfect = correct === pattern.length;
+  const points = correct * 10 + (perfect ? 20 : 0);
+  score += points;
+  streak = perfect ? streak + 1 : 0;
+  if (perfect) perfectRounds++;
+  if (isChallenge()) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = 'Round ' + round;
+    const total = document.createElement('strong');
+    total.textContent = '+' + points;
+    item.append(label, total);
+    byId('scorecard').append(item);
+    byId('scorecard').hidden = false;
+  }
+  phase = isChallenge() && round === challengeLength ? 'complete' : 'finished';
+  if (!isChallenge() || phase === 'complete') {
+    best = Math.max(best, readBest(), score);
+    try { localStorage.setItem(recordKey(), String(best)); } catch { /* Keep the session best in memory. */ }
+  }
+  updateStats();
+  updateSelection();
+  for (const button of board.children) {
+    const number = Number(button.value);
+    const index = picks.indexOf(number);
+    button.disabled = true;
+    button.classList.remove('chosen');
+    let result;
+    if (index >= 0) result = (sequence ? pattern[index] === number : pattern.includes(number)) ? 'correct' : 'wrong';
+    else if (pattern.includes(number)) result = 'missed';
+    if (result) {
+      button.classList.add(result);
+      button.textContent = { correct: '✓', wrong: '×', missed: '!' }[result];
+      button.setAttribute('aria-label', 'Square ' + number + ', ' + result);
     }
-
-    if (guesses.size !== settings.count) {
-        return;
-    }
-
-    phase = 'finished';
-
-    setBoardEnabled(false);
-
-    let correct = 0;
-
-    for (const number of pattern) {
-
-        if (guesses.has(number)) {
-
-            correct++;
-
-        }
-
-    }
-
-    const perfect = correct === pattern.length;
-
-    // Calculate earned points
-
-    let earnedPoints = correct * 10;
-
-    if (perfect) {
-
-        earnedPoints += 20;
-
-        streak++;
-
-        setMessage(
-            `Perfect! +${earnedPoints} points`,
-            'success'
-        );
-
-    } else {
-
-        streak = 0;
-
-        setMessage(
-            `${correct}/${pattern.length} correct. +${earnedPoints} points`,
-            'failure'
-        );
-
-    }
-
-    score += earnedPoints;
-
-
-    // Update personal best
-
-    if (score > bestScore) {
-
-        bestScore = score;
-
-        saveBestScore();
-
-    }
-
-
-    // Display correct and incorrect squares
-
-    for (const [number, button] of cells) {
-
-        const inPattern = pattern.includes(number);
-
-        const selected = guesses.has(number);
-
-        button.classList.remove('chosen');
-
-        if (inPattern && selected) {
-
-            button.classList.add('correct');
-
-            button.textContent = '✓';
-
-            button.setAttribute(
-                'aria-label',
-                `Square ${number}, correct`
-            );
-
-        } else if (selected && !inPattern) {
-
-            button.classList.add('wrong');
-
-            button.textContent = '×';
-
-            button.setAttribute(
-                'aria-label',
-                `Square ${number}, wrong`
-            );
-
-        } else if (inPattern && !selected) {
-
-            button.classList.add('missed');
-
-            button.textContent = '!';
-
-            button.setAttribute(
-                'aria-label',
-                `Square ${number}, missed`
-            );
-
-        }
-
-    }
-
-
-    // Prepare next round
-
-    check.disabled = true;
-
-    start.disabled = false;
-    start.textContent = 'Next round';
-
-    updateStatistics();
-
-    start.focus();
-
+  }
+  byId('message').textContent = (perfect ? 'Perfect!' : correct + '/' + pattern.length + ' correct.') + ' +' + points + ' points';
+  if (sequence) {
+    const mismatch = pattern.findIndex((number, i) => picks[i] !== number);
+    const solution = byId('solution');
+    solution.textContent = 'Correct sequence: ' + pattern.join(' → ');
+    if (mismatch >= 0) solution.textContent += '. First mismatch at position ' + (mismatch + 1) + ': expected ' + pattern[mismatch] + ', picked ' + picks[mismatch] + '.';
+    solution.hidden = false;
+  }
+  if (phase === 'complete') {
+    byId('summary').textContent = 'Challenge complete · ' + score + ' points · ' + perfectRounds + ' of ' + challengeLength + ' perfect rounds';
+    byId('summary').hidden = false;
+  }
+  start.textContent = phase === 'complete' ? 'Play again' : 'Next round';
+  start.disabled = false;
+  start.focus();
 }
-
-
-// Reset the game
-
-function resetGame() {
-
-    stopTimer();
-
-    phase = 'ready';
-
-    pattern = [];
-
-    guesses.clear();
-
-    score = 0;
-    streak = 0;
-    round = 0;
-
-    createBoard();
-
-    updateStatistics();
-    updateSelectedCount();
-
-    start.disabled = false;
-    check.disabled = true;
-
-    start.textContent = 'Show pattern';
-
-    setMessage('Press Show pattern to begin.');
-
-}
-
-
-// Change difficulty
-
-function changeDifficulty(newDifficulty) {
-
-    if (!difficulties[newDifficulty]) {
-        return;
-    }
-
-    if (difficulty === newDifficulty) {
-        return;
-    }
-
-    difficulty = newDifficulty;
-
-    bestScore = loadBestScore();
-
-    const settings = getSettings();
-
-    for (const button of difficultyButtons) {
-
-        const active =
-            button.dataset.mode === difficulty;
-
-        button.classList.toggle('active', active);
-
-        button.setAttribute(
-            'aria-pressed',
-            String(active)
-        );
-
-    }
-
-    difficultyInfo.textContent =
-        `${settings.size} × ${settings.size} grid · ` +
-        `${settings.count} squares · ` +
-        `${settings.time / 1000} seconds`;
-
-    resetGame();
-
-}
-
-
-// Event listeners
 
 start.addEventListener('click', startRound);
-
 check.addEventListener('click', checkAnswer);
-
-reset.addEventListener('click', resetGame);
-
-
+byId('reset').addEventListener('click', reset);
+mode.addEventListener('change', reset);
+session.addEventListener('change', reset);
+for (const button of document.querySelectorAll('.difficulty')) {
+  button.addEventListener('click', () => {
+    if (level === button.dataset.level) return;
+    level = button.dataset.level;
+    reset();
+  });
+}
 board.addEventListener('click', event => {
-
-    const button = event.target.closest('.cell');
-
-    if (!button) {
-        return;
-    }
-
-    selectSquare(button);
-
+  const button = event.target.closest('.cell');
+  if (button) choose(Number(button.value));
 });
-
-
-difficultyButtons.forEach(button => {
-
-    button.addEventListener('click', () => {
-
-        changeDifficulty(button.dataset.mode);
-
-    });
-
+board.addEventListener('keydown', event => {
+  const button = event.target.closest('.cell');
+  if (!button || phase !== 'guessing' || event.altKey || event.ctrlKey || event.metaKey) return;
+  const index = Number(button.value) - 1;
+  const size = settings[level].size;
+  const column = index % size;
+  let next = index;
+  switch (event.key) {
+    case 'ArrowLeft': if (column > 0) next--; break;
+    case 'ArrowRight': if (column < size - 1) next++; break;
+    case 'ArrowUp': if (index >= size) next -= size; break;
+    case 'ArrowDown': if (index + size < size * size) next += size; break;
+    default: return;
+  }
+  event.preventDefault();
+  cell(next + 1).focus();
 });
-
-
-// Keyboard shortcuts
-
+byId('undo').addEventListener('click', () => { picks.pop(); updateSelection(); });
+byId('clear').addEventListener('click', () => { picks = []; updateSelection(); });
 document.addEventListener('keydown', event => {
-
-    if (event.repeat) {
-        return;
-    }
-
-    if (
-        event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        event.shiftKey
-    ) {
-        return;
-    }
-
-    if (
-        event.key.toLowerCase() === 'r' &&
-        phase !== 'showing'
-    ) {
-
-        resetGame();
-
-    }
-
-    if (phase !== 'guessing') {
-        return;
-    }
-
-    if (/^[1-9]$/.test(event.key)) {
-
-        const number = Number(event.key);
-
-        const button = cells.get(number);
-
-        if (button) {
-
-            selectSquare(button);
-
-        }
-
-    }
-
+  if (event.ctrlKey || event.altKey || event.metaKey || event.repeat || event.target.closest('select')) return;
+  if (event.key.toLowerCase() === 'r') reset();
+  if (level === 'easy' && /^[1-9]$/.test(event.key)) choose(Number(event.key));
 });
-
-
-// Initialize game
-
-createBoard();
-
-updateStatistics();
-
-updateSelectedCount();
-
-setMessage('Press Show pattern to begin.');
+reset();

@@ -1,440 +1,74 @@
-
-/* Pattern Recall - Classic Design */
-
-* {
-    box-sizing: border-box;
+:root {
+  color-scheme: light;
+  --ink: #193831;
+  --muted: #53665e;
+  --paper: #fffcf2;
+  --line: #c9cfc1;
+  --green: #205947;
+  --gold: #ffd35a;
+  font: 16px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: #e8ebdf;
 }
-
-body {
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
-    color: #333333;
-    background: #dce8f4;
-    margin: 0;
-    padding: 25px 10px;
-}
-
-/* Main game window */
-
+* { box-sizing: border-box; }
+body { margin: 0; padding: clamp(12px, 4vw, 56px); }
+[hidden] { display: none !important; }
 .game-container {
-    max-width: 520px;
-    margin: 0 auto;
-    padding: 20px;
-    background: #f2f2f2;
-    border: 1px solid #8799ad;
-    box-shadow: 2px 3px 6px #aaaaaa;
+  max-width: 930px; margin: auto;
+  display: grid; grid-template-columns: minmax(230px, .7fr) minmax(0, 1.3fr);
+  grid-template-areas: "head head" "stats game" "mode game" "difficulty game" "help game" ". game";
+  align-items: start; gap: 16px 24px;
 }
-
-/* Header */
-
-header {
-    text-align: center;
-    border-bottom: 1px solid #bbbbbb;
-    padding-bottom: 15px;
-    margin-bottom: 20px;
-}
-
-h1 {
-    font-family: Arial, sans-serif;
-    font-size: 32px;
-    color: #254c78;
-    margin: 10px 0;
-}
-
-h2 {
-    font-size: 15px;
-    color: #333333;
-}
-
-.version {
-    font-size: 10px;
-    color: #888888;
-    text-align: right;
-}
-
-.subtitle {
-    font-size: 13px;
-    color: #666666;
-    margin: 5px;
-}
-
-/* Statistics */
-
-.statistics {
-    display: flex;
-    margin-bottom: 20px;
-    border: 1px solid #aaaaaa;
-    background: #ffffff;
-}
-
-.stat-card {
-    flex: 1;
-    text-align: center;
-    padding: 10px 5px;
-    border-right: 1px solid #cccccc;
-}
-
-.stat-card:last-child {
-    border-right: none;
-}
-
-.stat-card span {
-    display: block;
-    font-size: 11px;
-    color: #666666;
-    margin-bottom: 5px;
-}
-
-.stat-card strong {
-    font-size: 22px;
-    color: #333333;
-}
-
-/* Classic buttons */
-
-button {
-    font-family: Arial, sans-serif;
-    font-size: 13px;
-    color: #222222;
-    cursor: pointer;
-    padding: 7px 15px;
-    border: 1px solid #888888;
-    border-radius: 3px;
-
-    background: linear-gradient(        #ffffff,
-        #eeeeee 49%,
-        #d8d8d8 50%,
-        #eeeeee    );
-}
-
-button:hover {
-    background: linear-gradient(        #ffffff,
-        #d9e8f7    );
-
-    border-color: #527da8;
-}
-
-button:active {
-    background: #cccccc;
-    box-shadow: inset 1px 1px 3px #888888;
-}
-
-button:disabled {
-    color: #999999;
-    background: #dddddd;
-    cursor: default;
-    border-color: #bbbbbb;
-}
-
-button:focus-visible {
-    outline: 1px dotted #333333;
-    outline-offset: -4px;
-}
-
-/* Difficulty selection */
-
-.difficulty-section {
-    text-align: center;
-    margin-bottom: 15px;
-}
-
-.difficulty-buttons {
-    display: flex;
-    justify-content: center;
-    gap: 5px;
-}
-
-.difficulty {
-    min-width: 80px;
-}
-
-.difficulty.active {
-    background: linear-gradient(        #e6f4ff,
-        #a9c7e5    );
-
-    border-color: #527da8;
-    font-weight: bold;
-}
-
-#difficulty-info {
-    font-size: 12px;
-    color: #666666;
-}
-
-/* Game area */
-
-.game-section {
-    background: #e8e8e8;
-    border: 1px solid #aaaaaa;
-    padding: 15px;
-}
-
-.game-information {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: #555555;
-}
-
-/* Timer */
-
-.timer {
-    height: 15px;
-    background: #ffffff;
-    border: 1px solid #999999;
-    margin: 12px 0;
-    padding: 2px;
-}
-
-#timer-bar {
-    height: 100%;
-    width: 0%;
-
-    background: linear-gradient(        #a6d86f,
-        #529526    );
-}
-
-/* Messages */
-
-#message {
-    font-weight: bold;
-    font-size: 13px;
-    text-align: center;
-    min-height: 32px;
-    margin: 15px 0 10px;
-}
-
-#message.success {
-    color: #237b23;
-}
-
-#message.failure {
-    color: #b22222;
-}
-
-/* Memory board */
-
-#board {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-
-    gap: 6px;
-    width: 100%;
-    max-width: 310px;
-
-    margin: 15px auto 20px;
-}
-
-.cell {
-    aspect-ratio: 1;
-    padding: 0;
-
-    font-family: Arial, sans-serif;
-    font-size: 20px;
-    font-weight: normal;
-    color: #444444;
-
-    border: 1px solid #888888;
-    border-radius: 3px;
-
-    background: linear-gradient(        #ffffff,
-        #eeeeee 49%,
-        #d8d8d8 50%,
-        #eeeeee    );
-}
-
-.cell:disabled {
-    color: #444444;
-    border-color: #888888;
-
-    background: linear-gradient(        #ffffff,
-        #eeeeee 49%,
-        #d8d8d8 50%,
-        #eeeeee    );
-}
-
-.cell:not(:disabled):hover {
-    background: #dceaff;
-    border-color: #527da8;
-}
-
-/* Highlighted squares */
-
-.cell.lit,
-.cell.lit:disabled {
-    background: linear-gradient(        #fff6ae,
-        #eac039    );
-
-    border-color: #b29422;
-    color: #333333;
-}
-
-/* Player selection */
-
-.cell.chosen,
-.cell.chosen:hover {
-    background: linear-gradient(        #d6e8fa,
-        #8eb6e2    );
-
-    border-color: #426d9c;
-    color: #222222;
-}
-
-/* Correct answers */
-
-.cell.correct,
-.cell.correct:disabled {
-    background: linear-gradient(        #c6efb6,
-        #76ba5b    );
-
-    border-color: #448844;
-    color: #215321;
-    font-weight: bold;
-}
-
-/* Wrong answers */
-
-.cell.wrong,
-.cell.wrong:disabled {
-    background: linear-gradient(        #ffc5c5,
-        #e58080    );
-
-    border-color: #aa4444;
-    color: #881111;
-    font-weight: bold;
-}
-
-/* Missed answers */
-
-.cell.missed,
-.cell.missed:disabled {
-    background: #fff1aa;
-    border: 2px dashed #aa8822;
-    color: #665500;
-}
-
-/* Game controls */
-
-.controls {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-}
-
-.primary-button,
-.secondary-button {
-    flex: 1;
-    padding: 9px 5px;
-}
-
-.reset-button,
-.reset-button:hover,
-.reset-button:active {
-    display: block;
-    margin: 15px auto 0;
-    color: #24558a;
-    text-decoration: underline;
-    border: none;
-    background: transparent;
-    box-shadow: none;
-}
-
-/* Color legend */
-
-.legend {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 15px;
-    margin: 15px 0;
-}
-
-.legend div {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-}
-
-.legend-color {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border: 1px solid #888888;
-}
-
-.green {
-    background: #76ba5b;
-}
-
-.red {
-    background: #e58080;
-}
-
-.yellow {
-    background: #fff1aa;
-}
-
-/* Instructions */
-
-.instructions {
-    background: #ffffff;
-    border: 1px solid #bbbbbb;
-    padding: 12px 15px;
-    margin-top: 20px;
-}
-
-.instructions h2 {
-    margin-top: 0;
-    color: #254c78;
-}
-
-.instructions li {
-    font-size: 12px;
-    line-height: 1.7;
-}
-
-.instructions p {
-    font-size: 12px;
-    color: #666666;
-}
-
-/* Footer */
-
-footer {
-    font-size: 11px;
-    color: #777777;
-    text-align: center;
-    border-top: 1px solid #bbbbbb;
-    margin-top: 20px;
-    padding-top: 12px;
-}
-
-/* Smaller screens */
-
-@media screen and (max-width: 480px) {
-
-    .game-container {
-        padding: 12px;
-}
-
-    .game-section {
-        padding: 10px;
-}
-
-    h1 {
-        font-size: 26px;
-}
-
-    .cell {
-        font-size: 16px;
-}
-
-    .difficulty {
-        min-width: 65px;
-}
-
-    .stat-card strong {
-        font-size: 18px;
-}
+header { grid-area: head; display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+h1 { margin: 0; font: bold clamp(36px, 6vw, 64px)/1.05 Georgia, serif; letter-spacing: -.05em; }
+.version, .game-information, .stat-card, #scorecard { font-variant-numeric: tabular-nums; }
+.version { color: var(--muted); font: 13px monospace; }
+.statistics { grid-area: stats; display: flex; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.stat-card { flex: 1; text-align: center; }
+.stat-card + .stat-card { border-left: 1px solid var(--line); }
+.stat-card span, #scorecard span { display: block; color: var(--muted); font-size: .78rem; }
+.stat-card strong { display: block; font-size: 1.75rem; }
+.mode-section { grid-area: mode; }
+.difficulty-section { grid-area: difficulty; }
+.mode-section label, h2 { display: block; font-weight: 650; font-size: .95rem; margin: 0 0 8px; }
+select, button { font: inherit; color: inherit; }
+select { display: block; width: 100%; margin-top: 4px; padding: 9px; border: 1px solid #87978b; border-radius: 6px; background: var(--paper); }
+#mode-description, #daily-info, #difficulty-info, .instructions p { font-size: .89rem; color: var(--muted); margin: 6px 0; }
+#daily-info { font-weight: 600; color: var(--green); }
+button { cursor: pointer; border: 1px solid #88988c; border-radius: 6px; padding: 8px 12px; background: var(--paper); }
+button:disabled { cursor: default; }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #995000; outline-offset: 3px; }
+.difficulty-buttons, .controls { display: flex; gap: 7px; }
+.difficulty, .controls button { flex: 1; }
+.difficulty.active, .primary-button, .secondary-button:not(:disabled) { background: var(--green); color: white; }
+.controls button:disabled, #edits button:disabled { background: #e3e5da; color: #647269; border-color: #c4cabb; }
+.game-section { grid-area: game; padding: clamp(16px, 3vw, 30px); background: var(--paper); border: 1px solid #aeb9aa; border-radius: 14px; box-shadow: 0 4px 0 #cdd4c6; }
+.game-information { display: flex; justify-content: space-between; font-size: .86rem; }
+.timer { height: 5px; background: #e3e6d9; margin: 10px 0; border-radius: 4px; overflow: hidden; }
+#timer-bar { height: 100%; background: var(--green); }
+#message { text-align: center; min-height: 1.5em; font-weight: 600; margin: 14px 0; }
+#board { display: grid; width: min(100%, 340px); margin: auto auto 18px; gap: 6px; }
+.cell { aspect-ratio: 1; padding: 0; background: #e9ebdf; border: 1px solid #a8b4a4; font-weight: 650; font-size: clamp(16px, 3vw, 24px); }
+.cell:enabled:hover { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.cell.lit { background: var(--gold); border-color: #7a5a04; }
+.cell.chosen { background: #315a82; color: white; }
+.cell.correct { background: #c0e8c1; color: #18492b; }
+.cell.wrong { background: #f9d1c9; color: #902c20; }
+.cell.missed { background: #fff0b0; border: 2px dashed #8a680d; }
+#review, #summary { background: #eff2e7; padding: 10px 12px; border-radius: 6px; margin: 0 0 12px; }
+#review p { margin: 0 0 5px; }
+#scorecard { display: grid; grid-template-columns: repeat(5, 1fr); list-style: none; padding: 0; margin: 12px 0; gap: 4px; }
+#scorecard li { text-align: center; padding: 4px 1px; border-top: 2px solid #7fa68d; }
+.reset-button { display: block; margin: 10px auto 0; border: 0; background: transparent; text-decoration: underline; font-size: .85rem; }
+.instructions { grid-area: help; padding: 10px 0; border-top: 1px solid var(--line); }
+summary { cursor: pointer; font-weight: 650; }
+@media (max-width: 650px) {
+  .game-container { grid-template-columns: 1fr; grid-template-areas: "head" "stats" "mode" "difficulty" "game" "help"; gap: 10px; }
+  .statistics { padding: 4px 0 8px; }
+  .mode-section { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .mode-section p { grid-column: 1 / -1; margin: 1px 0; }
+  .difficulty-section { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .difficulty-section h2 { margin: 0; }
+  .difficulty { padding: 6px 9px; }
+  #difficulty-info { margin: 0; }
 }

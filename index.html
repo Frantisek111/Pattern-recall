@@ -1,171 +1,57 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Pattern Recall 2.0</title>
-
-    <link rel="stylesheet" href="style.css">
-    <script src="game.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193831">
+  <title>Pattern Recall 2.3</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
 </head>
-
 <body>
-
-    <main class="game-container">
-
-        <header>
-            <div class="version">VERSION 2.0</div>
-
-            <h1>Pattern Recall</h1>
-
-            <p class="subtitle">
-                Train your memory. Challenge your brain.
-            </p>
-        </header>
-
-        <section class="statistics">
-
-            <div class="stat-card">
-                <span>SCORE</span>
-                <strong id="score">0</strong>
-            </div>
-
-            <div class="stat-card">
-                <span>STREAK</span>
-                <strong id="streak">0</strong>
-            </div>
-
-            <div class="stat-card">
-                <span>BEST SCORE</span>
-                <strong id="best-score">0</strong>
-            </div>
-
-        </section>
-
-        <section class="difficulty-section">
-
-            <h2>Select difficulty</h2>
-
-            <div class="difficulty-buttons">
-
-                <button class="difficulty active"
-                        data-mode="easy"
-                        aria-pressed="true">
-                    Easy
-                </button>
-
-                <button class="difficulty"
-                        data-mode="medium"
-                        aria-pressed="false">
-                    Medium
-                </button>
-
-                <button class="difficulty"
-                        data-mode="hard"
-                        aria-pressed="false">
-                    Hard
-                </button>
-
-            </div>
-
-            <p id="difficulty-info">
-                3 × 3 grid · 3 squares · 2 seconds
-            </p>
-
-        </section>
-
-        <section class="game-section">
-
-            <div class="game-information">
-
-                <span>
-                    Round <strong id="round">0</strong>
-                </span>
-
-                <span id="selected-count">
-                    0 / 3 selected
-                </span>
-
-            </div>
-
-            <div class="timer">
-                <div id="timer-bar"></div>
-            </div>
-
-            <p id="message" role="status">
-                Press Show pattern to begin.
-            </p>
-
-            <div id="board"
-                 role="group"
-                 aria-label="Memory grid">
-            </div>
-
-            <div class="controls">
-
-                <button id="start" class="primary-button">
-                    Show pattern
-                </button>
-
-                <button id="check"
-                        class="secondary-button"
-                        disabled>
-                    Check answer
-                </button>
-
-            </div>
-
-            <button id="reset" class="reset-button">
-                Restart game
-            </button>
-
-        </section>
-
-        <section class="legend">
-
-            <div>
-                <span class="legend-color green"></span>
-                Correct
-            </div>
-
-            <div>
-                <span class="legend-color red"></span>
-                Wrong
-            </div>
-
-            <div>
-                <span class="legend-color yellow"></span>
-                Missed
-            </div>
-
-        </section>
-
-        <section class="instructions">
-
-            <h2>How to play</h2>
-
-            <ol>
-                <li>Choose your difficulty.</li>
-                <li>Press Show pattern.</li>
-                <li>Remember the highlighted squares.</li>
-                <li>Select the squares from memory.</li>
-                <li>Check your answer and earn points.</li>
-            </ol>
-
-            <p>
-                Earn 10 points for each correct square
-                and 20 bonus points for a perfect round.
-            </p>
-
-        </section>
-
-        <footer>
-            Pattern Recall · Made with HTML, CSS and JavaScript
-        </footer>
-
-    </main>
-
+  <main class="game-container">
+    <header><h1>Pattern Recall</h1><span class="version">v2.3</span></header>
+    <section class="statistics" aria-label="Statistics">
+      <div class="stat-card"><span>Score</span><strong id="score">0</strong></div>
+      <div class="stat-card"><span>Streak</span><strong id="streak">0</strong></div>
+      <div class="stat-card"><span id="best-label">Best score</span><strong id="best">0</strong></div>
+    </section>
+    <section class="mode-section" aria-label="Game settings">
+      <label>Mode <select id="game-mode"><option value="classic">Classic</option><option value="sequence">Sequence</option></select></label>
+      <label>Session <select id="session"><option value="daily" selected>Daily challenge</option><option value="open">Open play</option><option value="five">Five random rounds</option></select></label>
+      <p id="daily-info"></p>
+      <p id="mode-description"></p>
+    </section>
+    <section class="difficulty-section">
+      <h2>Difficulty</h2>
+      <div class="difficulty-buttons">
+        <button class="difficulty" data-level="easy">Easy</button>
+        <button class="difficulty" data-level="medium">Medium</button>
+        <button class="difficulty" data-level="hard">Hard</button>
+      </div>
+      <p id="difficulty-info"></p>
+    </section>
+    <section class="game-section" aria-label="Game">
+      <div class="game-information"><span>Round <strong id="round">0</strong></span><span id="count"></span></div>
+      <div class="timer"><div id="timer-bar"></div></div>
+      <p id="message" role="status"></p>
+      <div id="board" role="group" aria-label="Memory grid"></div>
+      <div id="review" hidden>
+        <p>Your sequence <strong id="picks"></strong></p>
+        <p id="solution" hidden></p>
+        <div id="edits" hidden><button id="undo">Undo last</button> <button id="clear">Clear selection</button></div>
+      </div>
+      <p id="summary" role="status" hidden></p>
+      <ol id="scorecard" aria-label="Round scores" hidden></ol>
+      <div class="controls"><button id="start" class="primary-button">Show pattern</button><button id="check" class="secondary-button" disabled>Check answer</button></div>
+      <button id="reset" class="reset-button">Restart game</button>
+    </section>
+    <details class="instructions"><summary>How to play</summary>
+      <p>Watch the highlighted squares, then select them from memory. In Classic, tap a selected square to deselect it. In Sequence, use Undo last to revise your picks.</p>
+      <p>Earn 10 points per correct square in Classic or correct position in Sequence. A perfect round adds 20 bonus points. In a challenge, finish all five rounds to record your score.</p>
+      <p>The daily challenge uses the same five patterns for everyone playing the same mode and difficulty on the same local date. Replay it to improve your daily best.</p>
+      <p>Use 1–9 on Easy. On any grid, move with the arrow keys and select with Space or Enter. Press R to restart. Changing settings starts a new session.</p>
+    </details>
+  </main>
 </body>
 </html>
