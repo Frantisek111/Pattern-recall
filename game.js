@@ -56,6 +56,15 @@ function updateStats() {
   byId('streak').textContent = streak;
   byId('best').textContent = best;
   byId('round').textContent = isChallenge() ? round + ' / ' + challengeLength : round;
+  const progress = byId('progress');
+  progress.hidden = !isChallenge();
+  progress.replaceChildren();
+  for (let i = 1; i <= challengeLength; i++) {
+    const segment = document.createElement('span');
+    if (i <= byId('scorecard').childElementCount) segment.className = 'done';
+    else if (i === round) segment.className = 'current';
+    progress.append(segment);
+  }
 }
 
 function cell(number) { return board.children[number - 1]; }
@@ -108,9 +117,9 @@ function reset() {
   }
   byId('difficulty-info').textContent = size + ' × ' + size + ' grid · ' + size + ' squares';
   byId('mode-description').textContent = isSequence() ? 'Recall the squares in the order they flash.' : 'Recall the highlighted squares in any order.';
-  byId('message').textContent = 'Press Show pattern to begin.';
+  byId('message').textContent = isSequence() ? 'Remember the order' : 'Remember the positions';
   byId('summary').hidden = byId('solution').hidden = true;
-  byId('timer-bar').style.width = '0%';
+  byId('timer-bar').style.transform = 'scaleX(0)';
   start.disabled = false;
   start.textContent = 'Show pattern';
   updateSelection();
@@ -153,7 +162,7 @@ function startRound() {
       const lit = remaining > 0 && (!sequence || (pattern[step] === number && elapsed % (flash + gap) < flash));
       cell(number).classList.toggle('lit', lit);
     }
-    byId('timer-bar').style.width = (100 * remaining / duration) + '%';
+    byId('timer-bar').style.transform = 'scaleX(' + remaining / duration + ')';
     if (remaining > 0) {
       frame = requestAnimationFrame(tick);
       return;
@@ -215,7 +224,7 @@ function checkAnswer() {
       button.setAttribute('aria-label', 'Square ' + number + ', ' + result);
     }
   }
-  byId('message').textContent = (perfect ? 'Perfect!' : correct + '/' + pattern.length + ' correct.') + ' +' + points + ' points';
+  byId('message').textContent = (perfect ? 'Perfect' : correct + '/' + pattern.length + ' correct') + ' · +' + points + ' points';
   if (sequence) {
     const mismatch = pattern.findIndex((number, i) => picks[i] !== number);
     const solution = byId('solution');
